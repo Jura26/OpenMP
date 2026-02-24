@@ -1,6 +1,6 @@
 # OpenMP Parallel Computing Examples
 
-This repository contains C programs demonstrating parallel programming concepts using the OpenMP API. It includes a mathematical simulation using Monte Carlo methods and a demonstration of parallelizing dynamic data structures.
+This repository contains C programs demonstrating parallel programming concepts using the OpenMP API. It includes a mathematical simulation using Monte Carlo methods, a demonstration of parallelizing dynamic data structures like linked lists, and task-based parallelism on Binary Search Trees (BST).
 
 ## 1. Monte Carlo Integration (`montecarlo.c`)
 
@@ -28,9 +28,9 @@ on the interval $[0, 10]$.
 
 **Parallelization Strategy:**
 
--  **Thread Safety:** The standard `rand()` function is not recommended for parallel execution as it relies on shared state. This implementation uses `rand_r()`, which takes a pointer to a seed, allowing each thread to maintain its own independent state.
--  **Unique Seeding:** To ensure statistical validity, the seed for `rand_r` is initialized uniquely for each thread (combining time, clock, and thread ID).
--  **Reduction:** The program uses `#pragma omp parallel reduction(+:sum, E_sq)` to safely aggregate partial results from all threads without race conditions.
+- **Thread Safety:** The standard `rand()` function is not recommended for parallel execution as it relies on shared state. This implementation uses `rand_r()`, which takes a pointer to a seed, allowing each thread to maintain its own independent state.
+- **Unique Seeding:** To ensure statistical validity, the seed for `rand_r` is initialized uniquely for each thread (combining time, clock, and thread ID).
+- **Reduction:** The program uses `#pragma omp parallel reduction(+:sum, E_sq)` to safely aggregate partial results from all threads without race conditions.
 
 ### Usage
 
@@ -71,8 +71,8 @@ This program demonstrates the challenge of parallelizing dynamic data structures
 
 The program processes a linked list where each node contains data used to compute a Fibonacci number (a computationally intensive task).
 
--  **Work Distribution:** The program uses a striding approach or task-based parallelism (depending on the specific implementation version) to distribute node processing.
--  **Computation:** Each node is processed by the `processwork()` function, which computes the Nth Fibonacci number.
+- **Work Distribution:** The program uses a striding approach or task-based parallelism (depending on the specific implementation version) to distribute node processing.
+- **Computation:** Each node is processed by the `processwork()` function, which computes the Nth Fibonacci number.
 
 ### Usage
 
@@ -94,9 +94,62 @@ $env:OMP_NUM_THREADS=4
 .\linkedList.exe
 ```
 
+## 3. Parallel Binary Search Tree Hashing (`bst_hash.c`)
+
+### Description
+
+This program demonstrates how to parallelize operations on a Binary Search Tree (BST) using OpenMP tasks. It computes a custom hash value for the entire tree by recursively hashing the left and right subtrees and combining them with the current node's key.
+
+### Helper Files
+
+- **`bst.h`**: Contains the definition of the binary tree node (`node_t`) and functions for sequential BST insertion, deterministic randomized tree generation, and memory management.
+- **`custom_hash.h`**: Defines the custom hash type (`hash_t`) and the `hash_combine` function, which safely combines the hashes of the left child, the current node's key, and the right child using bitwise operations and prime multiplication.
+
+### Parallelization Strategy
+
+- **Task-Based Parallelism**: The program uses OpenMP tasks (`#pragma omp task`) to traverse the left and right subtrees concurrently. This is ideal for recursive data structures like trees where the workload is unbalanced and not known a priori.
+- **Depth Cutoff**: To prevent excessive task creation overhead, the parallel hashing function (`tree_hash_parallel`) switches to a sequential hashing function (`tree_hash_seq`) once a certain depth threshold (e.g., 16) is reached.
+- **Synchronization**: `#pragma omp taskwait` ensures that the parent node waits for the completion of its child tasks before combining their hash values.
+
+### Usage
+
+**Compile:**
+
+```bash
+gcc -fopenmp bst_hash.c -o bst_hash
+```
+
+**Run:**
+
+The program accepts two command-line arguments: the random seed and the number of nodes to generate.
+
+```bash
+# Linux/WSL
+export OMP_NUM_THREADS=4
+./bst_hash 12345 1000000
+
+# Windows (PowerShell)
+$env:OMP_NUM_THREADS=4
+.\bst_hash.exe 12345 1000000
+```
+
+**Output Format:**
+
+1. The computed hash value in hexadecimal format.
+2. Sequential execution time (seconds).
+3. Parallel execution time (seconds).
+
 ## About OpenMP
 
 OpenMP (Open Multi-Processing) is an API that supports multi-platform shared-memory parallel programming in C, C++, and Fortran. It consists of a set of compiler directives, library routines, and environment variables that influence run-time behavior.
+
+### Key Concepts
+
+- **Shared Memory Model**: All threads share the same memory space, making data sharing implicit but requiring careful synchronization to avoid race conditions.
+- **Fork-Join Model**: OpenMP programs begin as a single master thread. When a parallel region is encountered (`#pragma omp parallel`), the master thread forks a team of worker threads. At the end of the parallel region, the threads join back into the master thread.
+- **Work-Sharing Constructs**: Directives like `#pragma omp for` distribute loop iterations among threads, while `#pragma omp sections` assigns different code blocks to different threads.
+- **Tasking**: Introduced in OpenMP 3.0, tasks (`#pragma omp task`) allow for dynamic and irregular parallelism, such as traversing linked lists or trees, where the number of iterations is not known before execution.
+- **Synchronization**: OpenMP provides mechanisms like `critical`, `atomic`, `barrier`, and `reduction` to coordinate thread execution and safely update shared variables.
 
 In these examples, OpenMP is used to:
 
